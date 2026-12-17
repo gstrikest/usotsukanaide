@@ -184,7 +184,7 @@
   <div class="slap-hand" id="slapHand">🖐️</div>
   <h1>私に嘘はつかないでぇゲーム</h1>
   <p class="subtitle">
-    「私に嘘はつかないでぇ」の声の高さが変化します。<br>
+    「私に嘘はつかないでぇ」の声の高さがランダムに変化します。<br>
     <b>「リュウ・ミンシュエンの声と同じ高さ」</b>で止めろ！<br>
     <small>外れたら即ビンタ。</small>
   </p>
@@ -211,13 +211,13 @@
   const PHRASE = '私に嘘はつかないでぇ';
   const MIN_PITCH = 0.3;
   const MAX_PITCH = 2.0;
-  const STEP_PITCH = 0.1;     // 1回ごとに上がる/下がるピッチ幅
+  const STEP_PITCH = 0.1;     // ピッチの刻み幅
   const TARGET_PITCH = 1.0;   // 正解の高さ（0.3〜2.0）
   const TOLERANCE = 0.08;     // 誤差許容（±0.08以内なら正解）
 
   let isRunning = false;
   let currentPitch = MIN_PITCH;
-  let direction = 1;
+  let pitchQueue = [];
   let audioCtx = null;
 
   const card = document.getElementById('card');
@@ -230,6 +230,26 @@
   const resultTitle = document.getElementById('resultTitle');
   const resultDetail = document.getElementById('resultDetail');
   const shareBtn = document.getElementById('shareBtn');
+
+  // 0.3〜2.0の全ピッチを作ってランダムにシャッフル
+  function createShuffledPitches() {
+    const list = [];
+    for (let p = Math.round(MIN_PITCH * 10); p <= Math.round(MAX_PITCH * 10); p += Math.round(STEP_PITCH * 10)) {
+      list.push(p / 10);
+    }
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  function nextPitch() {
+    if (pitchQueue.length === 0) {
+      pitchQueue = createShuffledPitches();
+    }
+    return pitchQueue.pop();
+  }
 
   async function ensureAudio() {
     if (!audioCtx) {
@@ -276,23 +296,16 @@
 
   function speakLoop() {
     if (!isRunning) return;
+    currentPitch = nextPitch();
     updateDisplay();
 
     const utter = new SpeechSynthesisUtterance(PHRASE);
     utter.lang = 'ja-JP';
     utter.pitch = currentPitch;
-    utter.rate = 1.25; // テンポよく連呼
+    utter.rate = 1.25;
 
     utter.onend = () => {
       if (!isRunning) return;
-      currentPitch = Math.round((currentPitch + STEP_PITCH * direction) * 10) / 10;
-      if (currentPitch >= MAX_PITCH) {
-        currentPitch = MAX_PITCH;
-        direction = -1;
-      } else if (currentPitch <= MIN_PITCH) {
-        currentPitch = MIN_PITCH;
-        direction = 1;
-      }
       speakLoop();
     };
 
@@ -313,10 +326,9 @@
     resultArea.style.display = 'none';
     startBtn.style.display = 'none';
     stopBtn.style.display = 'block';
-    targetHint.textContent = '👂 声を聴き極めて止めろ…';
+    targetHint.textContent = '👂 ランダムな高さを聴き極めて止めろ…';
 
-    currentPitch = MIN_PITCH;
-    direction = 1;
+    pitchQueue = createShuffledPitches();
     isRunning = true;
     ensureAudio();
     speakLoop();

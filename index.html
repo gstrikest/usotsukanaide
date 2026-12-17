@@ -8,8 +8,6 @@
   :root {
     --bg: #0f172a;
     --panel: #1e293b;
-    --accent: #ef4444;
-    --gold: #f59e0b;
     --text: #f8fafc;
   }
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -55,7 +53,7 @@
     position: relative;
   }
   .hz-display {
-    font-size: 2.8rem;
+    font-size: 2.6rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     color: #38bdf8;
@@ -65,7 +63,7 @@
   .hz-unit {
     font-size: 1rem;
     color: #94a3b8;
-    margin-left: 4px;
+    margin-left: 6px;
   }
   .bar-bg {
     width: 100%;
@@ -74,30 +72,19 @@
     border-radius: 999px;
     margin-top: 14px;
     overflow: hidden;
-    position: relative;
   }
   .bar-fill {
     height: 100%;
     width: 0%;
     background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444);
-    transition: width 0.03s linear;
+    transition: width 0.1s linear;
   }
   .target-hint {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     color: #fde68a;
     margin-top: 10px;
     min-height: 1.2em;
   }
-  .vol-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-size: 0.8rem;
-    color: #94a3b8;
-    margin-bottom: 16px;
-  }
-  input[type="range"] { width: 120px; accent-color: #38bdf8; }
   .btn {
     width: 100%;
     padding: 16px;
@@ -106,7 +93,7 @@
     font-size: 1.15rem;
     font-weight: 800;
     cursor: pointer;
-    transition: transform 0.08s, filter 0.15s;
+    transition: transform 0.08s;
   }
   .btn:active { transform: scale(0.97); }
   .btn-start {
@@ -151,7 +138,6 @@
     color: #64748b;
     margin-top: 14px;
   }
-  /* ビンタ演出 */
   .slap-hand {
     position: absolute;
     inset: 0;
@@ -198,24 +184,19 @@
   <div class="slap-hand" id="slapHand">🖐️</div>
   <h1>私に嘘はつかないでぇゲーム</h1>
   <p class="subtitle">
-    モスキート音チェック風にヘルツが上昇します。<br>
-    <b>「よりリュウ・ミンシュエンの声のヘルツ」</b>だと思ったら止めろ！<br>
+    「私に嘘はつかないでぇ」の声の高さが変化します。<br>
+    <b>「リュウ・ミンシュエンの声と同じ高さ」</b>で止めろ！<br>
     <small>外れたら即ビンタ。</small>
   </p>
 
   <div class="meter-box">
-    <div class="hz-display"><span id="hzValue">---</span><span class="hz-unit">Hz</span></div>
+    <div class="hz-display"><span id="pitchValue">---</span><span class="hz-unit">ピッチ</span></div>
     <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
-    <div class="target-hint" id="targetHint">🔊 音量注意（小さめ推奨）</div>
-  </div>
-
-  <div class="vol-row">
-    <span>音量</span>
-    <input type="range" id="volumeSlider" min="0" max="0.25" step="0.01" value="0.08">
+    <div class="target-hint" id="targetHint">🔊 音量に注意してスタート！</div>
   </div>
 
   <button class="btn btn-start" id="startBtn">▶ 嘘チェック開始</button>
-  <button class="btn btn-stop" id="stopBtn">✋ このヘルツだ！（止める）</button>
+  <button class="btn btn-stop" id="stopBtn">✋ この高さだ！（止める）</button>
 
   <div class="result-area" id="resultArea">
     <div class="result-title" id="resultTitle"></div>
@@ -223,28 +204,24 @@
     <a class="share-btn" id="shareBtn" target="_blank" rel="noopener noreferrer">𝕏 結果をポスト</a>
   </div>
 
-  <div class="note">※スペースキーでもストップできます。数値はゲーム演出用です。</div>
+  <div class="note">※スペースキーでもストップできます。</div>
 </div>
 
 <script>
-  // --- 設定（ここで難易度・目標ヘルツを自由にいじれます） ---
-  const MIN_HZ = 300;
-  const MAX_HZ = 4000;
-  const TARGET_HZ = 1880; // 「リュウ・ミンシュエンの声のヘルツ（仮）」
-  const PERFECT_DIFF = 35;  // ±35Hz以内でクリア
-  const SAFE_DIFF = 120;    // ±120Hz以内でギリセーフ（それ以外はビンタ）
-  const SWEEP_SECONDS = 5.5; // 最小→最大にかかる秒数
+  const PHRASE = '私に嘘はつかないでぇ';
+  const MIN_PITCH = 0.3;
+  const MAX_PITCH = 2.0;
+  const STEP_PITCH = 0.1;     // 1回ごとに上がる/下がるピッチ幅
+  const TARGET_PITCH = 1.0;   // 正解の高さ（0.3〜2.0）
+  const TOLERANCE = 0.08;     // 誤差許容（±0.08以内なら正解）
 
-  let audioCtx = null;
-  let osc = null;
-  let gainNode = null;
   let isRunning = false;
-  let currentHz = MIN_HZ;
-  let startTime = 0;
-  let rafId = null;
+  let currentPitch = MIN_PITCH;
+  let direction = 1;
+  let audioCtx = null;
 
   const card = document.getElementById('card');
-  const hzValue = document.getElementById('hzValue');
+  const pitchValue = document.getElementById('pitchValue');
   const barFill = document.getElementById('barFill');
   const targetHint = document.getElementById('targetHint');
   const startBtn = document.getElementById('startBtn');
@@ -253,45 +230,21 @@
   const resultTitle = document.getElementById('resultTitle');
   const resultDetail = document.getElementById('resultDetail');
   const shareBtn = document.getElementById('shareBtn');
-  const volumeSlider = document.getElementById('volumeSlider');
 
-  function ensureAudio() {
+  async function ensureAudio() {
     if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
     }
     if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
+      await audioCtx.resume();
     }
   }
 
-  function startTone() {
-    ensureAudio();
-    osc = audioCtx.createOscillator();
-    gainNode = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(MIN_HZ, audioCtx.currentTime);
-    gainNode.gain.setValueAtTime(parseFloat(volumeSlider.value), audioCtx.currentTime);
-    osc.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    osc.start();
-  }
-
-  function stopTone() {
-    if (osc) {
-      try { osc.stop(); osc.disconnect(); } catch (e) {}
-      osc = null;
-    }
-    if (gainNode) {
-      try { gainNode.disconnect(); } catch (e) {}
-      gainNode = null;
-    }
-  }
-
-  // ビンタ音（ホワイトノイズ + 鋭いエンベロープ）
-  function playSlapSound() {
-    ensureAudio();
+  async function playSlapSound() {
+    await ensureAudio();
     const duration = 0.22;
-    const bufferSize = audioCtx.sampleRate * duration;
+    const bufferSize = Math.floor(audioCtx.sampleRate * duration);
     const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
@@ -315,72 +268,83 @@
     noise.start();
   }
 
-  volumeSlider.addEventListener('input', () => {
-    if (gainNode && audioCtx) {
-      gainNode.gain.setTargetAtTime(parseFloat(volumeSlider.value), audioCtx.currentTime, 0.02);
-    }
-  });
+  function updateDisplay() {
+    pitchValue.textContent = currentPitch.toFixed(1);
+    const ratio = (currentPitch - MIN_PITCH) / (MAX_PITCH - MIN_PITCH);
+    barFill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
+  }
 
-  function updateLoop(now) {
+  function speakLoop() {
     if (!isRunning) return;
-    const elapsed = (now - startTime) / 1000;
-    // 0→1→0の往復（見逃しても戻ってくる親切設計）
-    const cycle = (elapsed / SWEEP_SECONDS) % 2;
-    const t = cycle <= 1 ? cycle : 2 - cycle;
+    updateDisplay();
 
-    currentHz = Math.round(MIN_HZ + (MAX_HZ - MIN_HZ) * t);
-    hzValue.textContent = currentHz;
-    barFill.style.width = `${(t * 100).toFixed(1)}%`;
+    const utter = new SpeechSynthesisUtterance(PHRASE);
+    utter.lang = 'ja-JP';
+    utter.pitch = currentPitch;
+    utter.rate = 1.25; // テンポよく連呼
 
-    if (osc && audioCtx) {
-      osc.frequency.setTargetAtTime(currentHz, audioCtx.currentTime, 0.01);
-    }
-    rafId = requestAnimationFrame(updateLoop);
+    utter.onend = () => {
+      if (!isRunning) return;
+      currentPitch = Math.round((currentPitch + STEP_PITCH * direction) * 10) / 10;
+      if (currentPitch >= MAX_PITCH) {
+        currentPitch = MAX_PITCH;
+        direction = -1;
+      } else if (currentPitch <= MIN_PITCH) {
+        currentPitch = MIN_PITCH;
+        direction = 1;
+      }
+      speakLoop();
+    };
+
+    utter.onerror = () => {
+      if (isRunning) setTimeout(speakLoop, 400);
+    };
+
+    speechSynthesis.speak(utter);
   }
 
   function startGame() {
+    if (!('speechSynthesis' in window)) {
+      targetHint.textContent = 'お使いのブラウザは音声読み上げ非対応です。';
+      return;
+    }
+    speechSynthesis.cancel();
     card.classList.remove('slap-active', 'shake');
     resultArea.style.display = 'none';
     startBtn.style.display = 'none';
     stopBtn.style.display = 'block';
-    targetHint.textContent = '👂 ヘルツを聴き極めてください…';
+    targetHint.textContent = '👂 声を聴き極めて止めろ…';
 
+    currentPitch = MIN_PITCH;
+    direction = 1;
     isRunning = true;
-    startTime = performance.now();
-    startTone();
-    rafId = requestAnimationFrame(updateLoop);
+    ensureAudio();
+    speakLoop();
   }
 
   function stopGame() {
     if (!isRunning) return;
     isRunning = false;
-    cancelAnimationFrame(rafId);
-    stopTone();
+    speechSynthesis.cancel();
 
     startBtn.style.display = 'block';
     startBtn.textContent = '↻ もう一度挑戦する';
     stopBtn.style.display = 'none';
 
-    const diff = Math.abs(currentHz - TARGET_HZ);
-    targetHint.textContent = `目標：${TARGET_HZ} Hz / あなた：${currentHz} Hz（誤差 ±${diff} Hz）`;
+    const diff = Math.abs(Math.round((currentPitch - TARGET_PITCH) * 10) / 10);
+    targetHint.textContent = `正解：${TARGET_PITCH.toFixed(1)} / あなた：${currentPitch.toFixed(1)}（差 ${diff.toFixed(1)}）`;
 
     let shareText = '';
-    if (diff <= PERFECT_DIFF) {
+    if (diff <= TOLERANCE) {
       resultTitle.style.color = '#34d399';
-      resultTitle.textContent = '✨ 嘘、ついてない…！';
-      resultDetail.textContent = `誤差わずか ${diff} Hz！完璧にリュウ・ミンシュエンの声を捉えました。`;
-      shareText = `【私に嘘はつかないでぇゲーム】\n記録：${currentHz}Hz（誤差 ±${diff}Hz）\n結果：嘘、ついてない…！✨\n`;
-    } else if (diff <= SAFE_DIFF) {
-      resultTitle.style.color = '#fbbf24';
-      resultTitle.textContent = '😅 ギリギリセーフ！';
-      resultDetail.textContent = `誤差 ${diff} Hz。ビンタはなんとか免れました。`;
-      shareText = `【私に嘘はつかないでぇゲーム】\n記録：${currentHz}Hz（誤差 ±${diff}Hz）\n結果：ギリギリビンタ回避😅\n`;
+      resultTitle.textContent = '✨ 正解！嘘ついてない！';
+      resultDetail.textContent = `リュウ・ミンシュエンの声の高さ（${TARGET_PITCH.toFixed(1)}）と一致しました！`;
+      shareText = `【私に嘘はつかないでぇゲーム】\n記録：ピッチ ${currentPitch.toFixed(1)}（正解：${TARGET_PITCH.toFixed(1)}）\n結果：正解！嘘ついてない✨\n`;
     } else {
       resultTitle.style.color = '#f87171';
       resultTitle.textContent = '🖐️ パァーン！！ビンタ！';
-      resultDetail.textContent = `「私に嘘はつかないでぇ…！」誤差 ${diff} Hz。容赦なくビンタされました。`;
-      shareText = `【私に嘘はつかないでぇゲーム】\n記録：${currentHz}Hz（誤差 ±${diff}Hz）\n結果：嘘をついたのでビンタされました🖐️💥\n`;
-      // ビンタ演出発動
+      resultDetail.textContent = `「私に嘘はつかないでぇ…！」正解（${TARGET_PITCH.toFixed(1)}）とズレてビンタされました。`;
+      shareText = `【私に嘘はつかないでぇゲーム】\n記録：ピッチ ${currentPitch.toFixed(1)}（正解：${TARGET_PITCH.toFixed(1)}）\n結果：外れてビンタされました🖐️💥\n`;
       playSlapSound();
       document.body.classList.remove('flash');
       void document.body.offsetWidth;

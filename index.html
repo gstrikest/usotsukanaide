@@ -3,141 +3,317 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>私に嘘はつかないでぇゲーム</title>
+<title>私に嘘はつかないでぇゲーム // LIE-DETECTOR RX-2026</title>
 <style>
   :root {
-    --bg: #0f172a;
-    --panel: #1e293b;
-    --text: #f8fafc;
+    --chassis: #262b33;
+    --chassis-dark: #171a20;
+    --chassis-light: #3a424e;
+    --bezel: #0d1015;
+    --amber: #ffb703;
+    --amber-dim: #7c5800;
+    --cyan: #38bdf8;
+    --red: #ef4444;
+    --green: #22c55e;
+    --text: #e5e7eb;
+    --muted: #8b95a5;
   }
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
     min-height: 100dvh;
-    background: var(--bg);
+    background:
+      radial-gradient(circle at 50% 20%, #242b38 0%, #0b0d11 75%);
     color: var(--text);
-    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    font-family: "Courier New", Consolas, "Hiragino Kaku Gothic ProN", "Yu Gothic", monospace;
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
+    padding: 14px;
+    overflow-x: hidden;
   }
-  .container {
-    width: min(92vw, 440px);
-    background: var(--panel);
-    border-radius: 20px;
-    padding: 24px 20px;
-    text-align: center;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  .radio-unit {
+    width: min(96vw, 470px);
+    background: linear-gradient(165deg, var(--chassis-light) 0%, var(--chassis) 18%, var(--chassis-dark) 100%);
+    border-radius: 18px;
+    padding: 18px 18px 20px;
+    border: 2px solid #4b5563;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,0.18),
+      inset 0 -3px 6px rgba(0,0,0,0.7),
+      0 24px 60px rgba(0,0,0,0.75);
     position: relative;
-    border: 1px solid #334155;
   }
+  .screw {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #9ca3af, #374151 70%, #111827);
+    box-shadow: inset 0 0 2px #000, 0 1px 0 rgba(255,255,255,0.15);
+  }
+  .screw::after {
+    content: "";
+    position: absolute;
+    top: 4.5px;
+    left: 1.5px;
+    width: 7px;
+    height: 1px;
+    background: #1f2937;
+    transform: rotate(28deg);
+  }
+  .screw.tl { top: 8px; left: 8px; }
+  .screw.tr { top: 8px; right: 8px; }
+  .screw.bl { bottom: 8px; left: 8px; }
+  .screw.br { bottom: 8px; right: 8px; }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    padding-inline: 6px;
+  }
+  .model-tag {
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+  .lamp-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: #cbd5e1;
+  }
+  .lamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .led {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #334155;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+  }
+  .led.on-amber {
+    background: var(--amber);
+    box-shadow: 0 0 10px var(--amber);
+  }
+  .led.on-red {
+    background: var(--red);
+    box-shadow: 0 0 12px var(--red);
+  }
+  .led.on-green {
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+  }
+
   h1 {
-    font-size: 1.4rem;
-    margin: 0 0 8px;
-    color: #fca5a5;
-    letter-spacing: 0.04em;
+    font-size: 1.25rem;
+    margin: 0 0 4px;
+    text-align: center;
+    color: var(--amber);
+    text-shadow: 0 0 12px rgba(255, 183, 3, 0.25);
+    letter-spacing: 0.05em;
   }
   .subtitle {
-    font-size: 0.85rem;
+    font-size: 0.76rem;
     color: #cbd5e1;
-    margin: 0 0 18px;
-    line-height: 1.5;
+    text-align: center;
+    margin: 0 0 14px;
+    line-height: 1.45;
   }
-  .meter-box {
-    background: #020617;
-    border: 2px solid #334155;
-    border-radius: 14px;
-    padding: 18px 12px;
-    margin-bottom: 16px;
-    position: relative;
+
+  .panel-window {
+    background: var(--bezel);
+    border: 2px solid #05070a;
+    border-radius: 10px;
+    padding: 12px;
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.95);
+    margin-bottom: 14px;
   }
-  .hz-display {
-    font-size: 2.6rem;
+  .dial-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.62rem;
+    color: #64748b;
+    border-bottom: 1px dashed #1e293b;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+  }
+  .readout-row {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .digital-box {
+    background: #060b12;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  .mini-label {
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .pitch-readout {
+    font-size: 1.9rem;
     font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: #38bdf8;
-    text-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
-    line-height: 1;
+    color: var(--amber);
+    line-height: 1.15;
+    margin-top: 2px;
   }
-  .hz-unit {
-    font-size: 1rem;
-    color: #94a3b8;
-    margin-left: 6px;
+  .pitch-readout.hidden-mode {
+    color: #475569;
   }
+
+  /* アナログ風メーター */
+  .vu-box {
+    background: #141109;
+    border: 1px solid #3f3213;
+    border-radius: 8px;
+    padding: 6px 8px;
+    position: relative;
+    overflow: hidden;
+  }
+  .vu-svg {
+    width: 100%;
+    height: 58px;
+    display: block;
+  }
+  .vu-needle {
+    transform-origin: 80px 54px;
+    transform: rotate(-55deg);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ゲージ */
   .bar-bg {
     width: 100%;
-    height: 12px;
-    background: #1e293b;
-    border-radius: 999px;
-    margin-top: 14px;
+    height: 10px;
+    background: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 4px;
     overflow: hidden;
+    margin-bottom: 8px;
   }
   .bar-fill {
     height: 100%;
     width: 0%;
-    background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444);
-    transition: width 0.2s ease-out;
+    background: repeating-linear-gradient(
+      90deg,
+      #38bdf8 0px,
+      #38bdf8 8px,
+      #0284c7 8px,
+      #0284c7 10px
+    );
+    transition: width 0.25s ease-out;
   }
-  .target-hint {
-    font-size: 0.82rem;
+
+  /* 無駄に複雑なマルチグラフ */
+  .scope-wrap {
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    background: #04080f;
+    padding: 6px;
+    position: relative;
+  }
+  .scope-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.6rem;
+    color: #64748b;
+    margin-bottom: 4px;
+  }
+  canvas#scopeCanvas {
+    width: 100%;
+    height: 108px;
+    display: block;
+    border-radius: 4px;
+    background: #050a14;
+  }
+
+  .status-line {
+    font-size: 0.74rem;
     color: #fde68a;
-    margin-top: 10px;
+    margin-top: 8px;
     min-height: 1.2em;
+    text-align: center;
   }
+
   .btn {
     width: 100%;
-    padding: 16px;
-    border: none;
-    border-radius: 14px;
-    font-size: 1.15rem;
+    padding: 15px;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 1.08rem;
     font-weight: 800;
+    letter-spacing: 0.05em;
     cursor: pointer;
     transition: transform 0.08s;
   }
-  .btn:active { transform: scale(0.97); }
+  .btn:active { transform: scale(0.98); }
   .btn-start {
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    background: linear-gradient(180deg, #0284c7, #1d4ed8);
     color: #fff;
+    box-shadow: 0 4px 0 #0f172a;
   }
   .btn-stop {
-    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    background: linear-gradient(180deg, #ef4444, #991b1b);
     color: #fff;
     display: none;
-    box-shadow: 0 0 25px rgba(239, 68, 68, 0.5);
+    box-shadow: 0 4px 0 #450a0a, 0 0 22px rgba(239, 68, 68, 0.45);
   }
+
   .result-area {
-    margin-top: 16px;
-    min-height: 92px;
+    margin-top: 14px;
+    background: rgba(2, 6, 23, 0.75);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
     display: none;
   }
   .result-title {
-    font-size: 1.35rem;
+    font-size: 1.25rem;
     font-weight: 900;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .result-detail {
-    font-size: 0.9rem;
+    font-size: 0.82rem;
     color: #e2e8f0;
-    line-height: 1.5;
-    margin-bottom: 12px;
+    line-height: 1.45;
+    margin-bottom: 10px;
   }
   .share-btn {
     display: inline-block;
     background: #000;
     color: #fff;
     text-decoration: none;
-    padding: 10px 18px;
+    padding: 8px 16px;
     border-radius: 999px;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 700;
     border: 1px solid #475569;
   }
   .note {
-    font-size: 0.72rem;
-    color: #64748b;
-    margin-top: 14px;
+    font-size: 0.68rem;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 12px;
   }
+
   .slap-hand {
     position: absolute;
     inset: 0;
@@ -148,7 +324,8 @@
     pointer-events: none;
     opacity: 0;
     transform: scale(2.2) rotate(-18deg);
-    filter: drop-shadow(0 0 20px rgba(239,68,68,0.8));
+    filter: drop-shadow(0 0 20px rgba(239,68,68,0.85));
+    z-index: 10;
   }
   .slap-active .slap-hand {
     animation: slapAnim 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -156,7 +333,7 @@
   @keyframes slapAnim {
     0% { opacity: 0; transform: scale(2.2) rotate(-25deg); }
     25% { opacity: 1; transform: scale(0.95) rotate(-10deg); }
-    100% { opacity: 0.15; transform: scale(1.05) rotate(-10deg); }
+    100% { opacity: 0.18; transform: scale(1.05) rotate(-10deg); }
   }
   .shake {
     animation: shakeAnim 0.4s ease-in-out;
@@ -174,29 +351,75 @@
   }
   @keyframes flashAnim {
     0% { background: #dc2626; }
-    100% { background: var(--bg); }
+    100% { background: #0b0d11; }
   }
 </style>
 </head>
 <body>
 
-<div class="container" id="card">
+<div class="radio-unit" id="unit">
+  <span class="screw tl"></span>
+  <span class="screw tr"></span>
+  <span class="screw bl"></span>
+  <span class="screw br"></span>
   <div class="slap-hand" id="slapHand">🖐️</div>
-  <h1>私に嘘はつかないでぇゲーム</h1>
-  <p class="subtitle">
-    「私に嘘はつかないでぇ」の声の高さがランダムに変化します。<br>
-    <b>「リュウ・ミンシュエンの声と同じ高さ」</b>で止めろ！<br>
-    <small>外れたら即ビンタ。</small>
-  </p>
 
-  <div class="meter-box">
-    <div class="hz-display"><span id="pitchValue">???</span><span class="hz-unit">ピッチ</span></div>
-    <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
-    <div class="target-hint" id="targetHint">🔊 プレイ中は数値・ゲージ非表示（耳で聴き分けろ！）</div>
+  <div class="top-bar">
+    <div class="model-tag">RX-2026 // VOCAL PITCH TUNER</div>
+    <div class="lamp-group">
+      <span class="lamp"><span class="led" id="ledScan"></span>SCAN</span>
+      <span class="lamp"><span class="led" id="ledJudge"></span>LIE</span>
+    </div>
   </div>
 
-  <button class="btn btn-start" id="startBtn">▶ 嘘チェック開始</button>
-  <button class="btn btn-stop" id="stopBtn">✋ この高さだ！（止める）</button>
+  <h1>私に嘘はつかないでぇゲーム</h1>
+  <p class="subtitle">
+    ランダムピッチで「私に嘘はつかないでぇ」が流れます。<br>
+    <b>リュウ・ミンシュエンの声と同じ高さ</b>で止めろ！外れたら即ビンタ。
+  </p>
+
+  <div class="panel-window">
+    <div class="dial-scale">
+      <span>0.3</span>
+      <span>0.7</span>
+      <span>1.0 [REF]</span>
+      <span>1.5</span>
+      <span>2.0</span>
+    </div>
+
+    <div class="readout-row">
+      <div class="digital-box">
+        <div class="mini-label">PITCH COUNTER</div>
+        <div class="pitch-readout hidden-mode" id="pitchValue">???</div>
+      </div>
+      <div class="vu-box">
+        <div class="mini-label" style="color:#fbbf24;">DEVIATION VU</div>
+        <svg class="vu-svg" viewBox="0 0 160 62">
+          <path d="M 16 54 A 64 46 0 0 1 144 54" fill="none" stroke="#524117" stroke-width="6" />
+          <path d="M 68 12 A 64 46 0 0 1 92 12" fill="none" stroke="#22c55e" stroke-width="6" />
+          <line id="vuNeedle" class="vu-needle" x1="80" y1="54" x2="80" y2="10" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" />
+          <circle cx="80" cy="54" r="5" fill="#9ca3af" />
+        </svg>
+      </div>
+    </div>
+
+    <div class="bar-bg">
+      <div class="bar-fill" id="barFill"></div>
+    </div>
+
+    <div class="scope-wrap">
+      <div class="scope-header">
+        <span>FFT / HARMONIC &amp; PHASE TELEMETRY</span>
+        <span id="scopeMode">STANDBY</span>
+      </div>
+      <canvas id="scopeCanvas" width="420" height="108"></canvas>
+    </div>
+
+    <div class="status-line" id="statusLine">プレイ中は数値・針・グラフ非表示（耳で聴き分けろ！）</div>
+  </div>
+
+  <button class="btn btn-start" id="startBtn">▶ チューニング開始</button>
+  <button class="btn btn-stop" id="stopBtn">✋ この高さだ！（ロック）</button>
 
   <div class="result-area" id="resultArea">
     <div class="result-title" id="resultTitle"></div>
@@ -204,7 +427,7 @@
     <a class="share-btn" id="shareBtn" target="_blank" rel="noopener noreferrer">𝕏 結果をポスト</a>
   </div>
 
-  <div class="note">※スペースキーでもストップできます。</div>
+  <div class="note">※Spaceキーでもロック可能。メーター＆テレメトリは停止時に展開されます。</div>
 </div>
 
 <script>
@@ -220,16 +443,22 @@
   let pitchQueue = [];
   let audioCtx = null;
 
-  const card = document.getElementById('card');
+  const unit = document.getElementById('unit');
   const pitchValue = document.getElementById('pitchValue');
+  const vuNeedle = document.getElementById('vuNeedle');
   const barFill = document.getElementById('barFill');
-  const targetHint = document.getElementById('targetHint');
+  const scopeCanvas = document.getElementById('scopeCanvas');
+  const ctx2d = scopeCanvas.getContext('2d');
+  const scopeMode = document.getElementById('scopeMode');
+  const statusLine = document.getElementById('statusLine');
   const startBtn = document.getElementById('startBtn');
   const stopBtn = document.getElementById('stopBtn');
   const resultArea = document.getElementById('resultArea');
   const resultTitle = document.getElementById('resultTitle');
   const resultDetail = document.getElementById('resultDetail');
   const shareBtn = document.getElementById('shareBtn');
+  const ledScan = document.getElementById('ledScan');
+  const ledJudge = document.getElementById('ledJudge');
 
   function createShuffledPitches() {
     const list = [];
@@ -287,21 +516,127 @@
     noise.start();
   }
 
-  function hideMeterDuringPlay() {
-    pitchValue.textContent = '???';
-    barFill.style.width = '0%';
+  function drawHiddenScope() {
+    const w = scopeCanvas.width;
+    const h = scopeCanvas.height;
+    ctx2d.clearRect(0, 0, w, h);
+
+    // 格子グリッド
+    ctx2d.strokeStyle = 'rgba(56, 189, 248, 0.10)';
+    ctx2d.lineWidth = 1;
+    for (let x = 0; x <= w; x += 28) {
+      ctx2d.beginPath();
+      ctx2d.moveTo(x, 0);
+      ctx2d.lineTo(x, h);
+      ctx2d.stroke();
+    }
+    for (let y = 0; y <= h; y += 27) {
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, y);
+      ctx2d.lineTo(w, y);
+      ctx2d.stroke();
+    }
+
+    ctx2d.fillStyle = '#475569';
+    ctx2d.font = 'bold 12px monospace';
+    ctx2d.textAlign = 'center';
+    ctx2d.fillText('SIGNAL MASKED // LOCK TO REVEAL TELEMETRY', w / 2, h / 2 + 4);
   }
 
-  function revealMeterOnStop() {
+  // ストップ時に無駄に複雑な複合グラフを描画
+  function drawComplexTelemetry(pitch, isHit) {
+    const w = scopeCanvas.width;
+    const h = scopeCanvas.height;
+    ctx2d.clearRect(0, 0, w, h);
+
+    // 背景グリッド
+    ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx2d.lineWidth = 1;
+    for (let x = 0; x <= w; x += 21) {
+      ctx2d.beginPath();
+      ctx2d.moveTo(x, 0);
+      ctx2d.lineTo(x, h);
+      ctx2d.stroke();
+    }
+    for (let y = 0; y <= h; y += 18) {
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, y);
+      ctx2d.lineTo(w, y);
+      ctx2d.stroke();
+    }
+
+    // 1. 左側：高調波シンセ波形（オシロスコープ風）
+    const waveW = Math.floor(w * 0.56);
+    const midY = Math.floor(h * 0.55);
+    ctx2d.strokeStyle = isHit ? '#22c55e' : '#38bdf8';
+    ctx2d.lineWidth = 2;
+    ctx2d.beginPath();
+    for (let x = 0; x <= waveW; x++) {
+      const t = x / waveW;
+      const y = midY
+        + Math.sin(t * Math.PI * 2 * (pitch * 5)) * 22
+        + Math.sin(t * Math.PI * 2 * (pitch * 11) + 0.7) * 9
+        + Math.cos(t * Math.PI * 2 * 19) * 4;
+      if (x === 0) ctx2d.moveTo(x, y);
+      else ctx2d.lineTo(x, y);
+    }
+    ctx2d.stroke();
+
+    // 2. 右上：疑似スペクトラム棒グラフ
+    const specX = waveW + 14;
+    const specW = w - specX - 6;
+    const bars = 14;
+    const barStep = specW / bars;
+    for (let i = 0; i < bars; i++) {
+      const seed = Math.abs(Math.sin((i + 1) * pitch * 3.7));
+      const bh = Math.max(4, Math.min(44, seed * 42));
+      ctx2d.fillStyle = i % 3 === 0 ? '#f59e0b' : '#38bdf8';
+      ctx2d.fillRect(specX + i * barStep, 50 - bh, Math.max(2, barStep - 3), bh);
+    }
+
+    // 3. 右下：リサージュ／偏差トレース
+    const lissX = specX + specW / 2;
+    const lissY = 82;
+    ctx2d.strokeStyle = isHit ? '#4ade80' : '#f87171';
+    ctx2d.lineWidth = 1.5;
+    ctx2d.beginPath();
+    for (let a = 0; a <= Math.PI * 2; a += 0.1) {
+      const px = lissX + Math.sin(a * 3 + pitch) * 24;
+      const py = lissY + Math.sin(a * 2) * 18;
+      if (a === 0) ctx2d.moveTo(px, py);
+      else ctx2d.lineTo(px, py);
+    }
+    ctx2d.stroke();
+  }
+
+  function hideAllMeters() {
+    pitchValue.textContent = '???';
+    pitchValue.classList.add('hidden-mode');
+    vuNeedle.style.transform = 'rotate(-55deg)';
+    barFill.style.width = '0%';
+    scopeMode.textContent = 'MASKED';
+    drawHiddenScope();
+  }
+
+  function revealAllMeters(isHit) {
     pitchValue.textContent = currentPitch.toFixed(1);
-    const ratio = (currentPitch - MIN_PITCH) / (MAX_PITCH - MIN_PITCH);
-    barFill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
+    pitchValue.classList.remove('hidden-mode');
+
+    const ratio = Math.max(0, Math.min(1, (currentPitch - MIN_PITCH) / (MAX_PITCH - MIN_PITCH)));
+    barFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+
+    // 針を -55deg 〜 +55deg に振る
+    const angle = -55 + ratio * 110;
+    vuNeedle.style.transform = `rotate(${angle.toFixed(1)}deg)`;
+
+    scopeMode.textContent = isHit ? 'LOCK: MATCH' : 'LOCK: LIE';
+    drawComplexTelemetry(currentPitch, isHit);
   }
 
   function speakLoop() {
     if (!isRunning) return;
     currentPitch = nextPitch();
-    hideMeterDuringPlay();
+    hideAllMeters();
 
     const utter = new SpeechSynthesisUtterance(PHRASE);
     utter.lang = 'ja-JP';
@@ -322,16 +657,19 @@
 
   function startGame() {
     if (!('speechSynthesis' in window)) {
-      targetHint.textContent = 'お使いのブラウザは音声読み上げ非対応です。';
+      statusLine.textContent = 'お使いのブラウザは音声読み上げ非対応です。';
       return;
     }
     speechSynthesis.cancel();
-    card.classList.remove('slap-active', 'shake');
+    unit.classList.remove('slap-active', 'shake');
     resultArea.style.display = 'none';
     startBtn.style.display = 'none';
     stopBtn.style.display = 'block';
-    hideMeterDuringPlay();
-    targetHint.textContent = '👂 声を聴き極めて止めろ！（数値は非表示）';
+
+    ledScan.className = 'led on-amber';
+    ledJudge.className = 'led';
+    hideAllMeters();
+    statusLine.textContent = 'SCANNING... 声を聴き極めてロックしろ！';
 
     pitchQueue = createShuffledPitches();
     isRunning = true;
@@ -344,22 +682,26 @@
     isRunning = false;
     speechSynthesis.cancel();
 
-    revealMeterOnStop();
-
     startBtn.style.display = 'block';
-    startBtn.textContent = '↻ もう一度挑戦する';
+    startBtn.textContent = '↻ 再チューニング';
     stopBtn.style.display = 'none';
+    ledScan.className = 'led';
 
     const diff = Math.abs(Math.round((currentPitch - TARGET_PITCH) * 10) / 10);
-    targetHint.textContent = `正解：${TARGET_PITCH.toFixed(1)} / あなた：${currentPitch.toFixed(1)}（差 ${diff.toFixed(1)}）`;
+    const isHit = diff <= TOLERANCE;
+    revealAllMeters(isHit);
+
+    statusLine.textContent = `REF: ${TARGET_PITCH.toFixed(1)} / LOCK: ${currentPitch.toFixed(1)} (Δ ${diff.toFixed(1)})`;
 
     let shareText = '';
-    if (diff <= TOLERANCE) {
-      resultTitle.style.color = '#34d399';
+    if (isHit) {
+      ledJudge.className = 'led on-green';
+      resultTitle.style.color = '#4ade80';
       resultTitle.textContent = '✨ 正解！嘘ついてない！';
       resultDetail.textContent = `リュウ・ミンシュエンの声の高さ（${TARGET_PITCH.toFixed(1)}）と一致しました！`;
       shareText = `【私に嘘はつかないでぇゲーム】\n記録：ピッチ ${currentPitch.toFixed(1)}（正解：${TARGET_PITCH.toFixed(1)}）\n結果：正解！嘘ついてない✨\n`;
     } else {
+      ledJudge.className = 'led on-red';
       resultTitle.style.color = '#f87171';
       resultTitle.textContent = '🖐️ パァーン！！ビンタ！';
       resultDetail.textContent = `「私に嘘はつかないでぇ…！」正解（${TARGET_PITCH.toFixed(1)}）とズレてビンタされました。`;
@@ -368,13 +710,15 @@
       document.body.classList.remove('flash');
       void document.body.offsetWidth;
       document.body.classList.add('flash');
-      card.classList.add('slap-active', 'shake');
+      unit.classList.add('slap-active', 'shake');
     }
 
     const url = encodeURIComponent(location.href.startsWith('http') ? location.href : '');
     shareBtn.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}${url ? '&url=' + url : ''}`;
     resultArea.style.display = 'block';
   }
+
+  drawHiddenScope();
 
   startBtn.addEventListener('click', startGame);
   stopBtn.addEventListener('click', stopGame);

@@ -77,7 +77,7 @@
     height: 100%;
     width: 0%;
     background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444);
-    transition: width 0.1s linear;
+    transition: width 0.2s ease-out;
   }
   .target-hint {
     font-size: 0.82rem;
@@ -190,9 +190,9 @@
   </p>
 
   <div class="meter-box">
-    <div class="hz-display"><span id="pitchValue">---</span><span class="hz-unit">ピッチ</span></div>
+    <div class="hz-display"><span id="pitchValue">???</span><span class="hz-unit">ピッチ</span></div>
     <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
-    <div class="target-hint" id="targetHint">🔊 音量に注意してスタート！</div>
+    <div class="target-hint" id="targetHint">🔊 プレイ中は数値・ゲージ非表示（耳で聴き分けろ！）</div>
   </div>
 
   <button class="btn btn-start" id="startBtn">▶ 嘘チェック開始</button>
@@ -211,9 +211,9 @@
   const PHRASE = '私に嘘はつかないでぇ';
   const MIN_PITCH = 0.3;
   const MAX_PITCH = 2.0;
-  const STEP_PITCH = 0.1;     // ピッチの刻み幅
-  const TARGET_PITCH = 1.0;   // 正解の高さ（0.3〜2.0）
-  const TOLERANCE = 0.08;     // 誤差許容（±0.08以内なら正解）
+  const STEP_PITCH = 0.1;
+  const TARGET_PITCH = 1.0;
+  const TOLERANCE = 0.08;
 
   let isRunning = false;
   let currentPitch = MIN_PITCH;
@@ -231,7 +231,6 @@
   const resultDetail = document.getElementById('resultDetail');
   const shareBtn = document.getElementById('shareBtn');
 
-  // 0.3〜2.0の全ピッチを作ってランダムにシャッフル
   function createShuffledPitches() {
     const list = [];
     for (let p = Math.round(MIN_PITCH * 10); p <= Math.round(MAX_PITCH * 10); p += Math.round(STEP_PITCH * 10)) {
@@ -288,7 +287,12 @@
     noise.start();
   }
 
-  function updateDisplay() {
+  function hideMeterDuringPlay() {
+    pitchValue.textContent = '???';
+    barFill.style.width = '0%';
+  }
+
+  function revealMeterOnStop() {
     pitchValue.textContent = currentPitch.toFixed(1);
     const ratio = (currentPitch - MIN_PITCH) / (MAX_PITCH - MIN_PITCH);
     barFill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
@@ -297,7 +301,7 @@
   function speakLoop() {
     if (!isRunning) return;
     currentPitch = nextPitch();
-    updateDisplay();
+    hideMeterDuringPlay();
 
     const utter = new SpeechSynthesisUtterance(PHRASE);
     utter.lang = 'ja-JP';
@@ -326,7 +330,8 @@
     resultArea.style.display = 'none';
     startBtn.style.display = 'none';
     stopBtn.style.display = 'block';
-    targetHint.textContent = '👂 ランダムな高さを聴き極めて止めろ…';
+    hideMeterDuringPlay();
+    targetHint.textContent = '👂 声を聴き極めて止めろ！（数値は非表示）';
 
     pitchQueue = createShuffledPitches();
     isRunning = true;
@@ -338,6 +343,8 @@
     if (!isRunning) return;
     isRunning = false;
     speechSynthesis.cancel();
+
+    revealMeterOnStop();
 
     startBtn.style.display = 'block';
     startBtn.textContent = '↻ もう一度挑戦する';

@@ -368,8 +368,8 @@
 
   <h1>私に嘘はつかないでぇゲーム</h1>
   <p class="subtitle">
-    最初に正解の高さが出たあと、「私に嘘はつかないでぇー」の<b>「ー」</b>が伸びながら音程変化！<br>
-    <b>正解と同じ高さ</b>になった瞬間にボタンを押せ！
+    お手本「私に嘘はつかないでーーーーーー」のあと、<b>「ぇーーーーーー」</b>が伸びながら音程変化！<br>
+    正解と同じ高さになった瞬間にロック！
   </p>
 
   <div class="panel-window">
@@ -403,7 +403,7 @@
 
     <div class="scope-wrap">
       <div class="scope-header">
-        <span>FFT / HARMONIC &amp; PHASE TELEMETRY</span>
+        <span>FORMANT / HARMONIC &amp; PHASE TELEMETRY</span>
         <span id="scopeMode">STANDBY</span>
       </div>
       <canvas id="scopeCanvas" width="420" height="108"></canvas>
@@ -427,9 +427,10 @@
 <script>
   const MIN_HZ = 110;
   const MAX_HZ = 340;
-  const TARGET_HZ = 220;      // 正解の高さ（Hz）
-  const TOLERANCE_HZ = 14;    // 「ちょうど合った」とみなす許容幅（±14Hz）
-  const SWEEP_SECONDS = 4.2;  // 「ー」の伸び音程が往復する周期（秒）
+  const TARGET_HZ = 220;       // 正解の高さ（Hz）
+  const TOLERANCE_HZ = 14;     // 許容幅（±14Hz）
+  const REF_DURATION_MS = 3200;// お手本の「ー」を伸ばす長さ（ms）
+  const SWEEP_SECONDS = 5.2;   // 伸びながら音程が往復する周期（秒）
 
   let phase = 'idle'; // 'idle' | 'ref' | 'glide'
   let currentHz = TARGET_HZ;
@@ -437,12 +438,9 @@
   let rafId = null;
   let refTimer = null;
 
-  // Web Audio（男性声フォルマント風＋滑らかな「ー」伸び音＋大きめボリューム＋ビンタ音）
   let audioCtx = null;
-  let glideOsc1 = null;
-  let glideOsc2 = null;
-  let glideFilter = null;
-  let glideGain = null;
+  let refNodes = null;
+  let glideNodes = null;
 
   const unit = document.getElementById('unit');
   const pitchValue = document.getElementById('pitchValue');
@@ -483,120 +481,162 @@
     return jpVoices[0] || null;
   }
 
-  function speakPhrase(text, pitchVal, rateVal, volumeVal) {
+  function speakLongReference() {
     if (!('speechSynthesis' in window)) return;
-    const utter = new SpeechSynthesisUtterance(text);
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance('私に嘘はつかないでぇーーーーーー');
     utter.lang = 'ja-JP';
     const maleVoice = pickMaleJapaneseVoice();
     if (maleVoice) utter.voice = maleVoice;
-    utter.pitch = pitchVal;
-    utter.rate = rateVal;
-    utter.volume = volumeVal;
+    utter.pitch = 0.72;
+    utter.rate = 0.85;
+    utter.volume = 1.0;
     speechSynthesis.speak(utter);
   }
 
-  // 正解の高さを最初に鳴らす（男性声＋低め基準音）
-  async function playReferenceVoice() {
-    await ensureAudio();
-    if ('speechSynthesis' in window) {
-      speechSynthesis.cancel();
-      speakPhrase('私に嘘はつかないでぇー', 0.72, 0.95, 1.0);
+  function createNoiseBuffer(ctx, seconds = 2) {
+    const len = Math.floor(ctx.sampleRate * seconds);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = Math.random() * 2 - 1;
     }
-
-    // 基準音（TARGET_HZ）を少し大きめの声フォルマント音で鳴らす
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const sub = audioCtx.createOscillator();
-    const filter = audioCtx.createBiquadFilter();
-    const gain = audioCtx.createGain();
-
-    osc.type = 'sawtooth';
-    sub.type = 'triangle';
-    osc.frequency.setValueAtTime(TARGET_HZ, now);
-    sub.frequency.setValueAtTime(TARGET_HZ * 0.5, now);
-
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(TARGET_HZ * 3.2, now);
-    filter.Q.setValueAtTime(2.4, now);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.45, now + 0.12);
-    gain.gain.setValueAtTime(0.45, now + 1.15);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.55);
-
-    osc.connect(filter);
-    sub.connect(filter);
-    filter.connect(gain);
-    gain.connect(audioCtx.destination);
-
-    osc.start(now);
-    sub.start(now);
-    osc.stop(now + 1.6);
-    sub.stop(now + 1.6);
+    return buf;
   }
 
-  // 「ー」の伸びる部分を滑らかに音程変化させ続ける
+  // 「ぇー」らしいフォルマント声帯エンジンを構築
+  function createVowelEChain(ctx, initialHz, peakGain) {
+    const now = ctx.currentTime;
+
+    // 声帯（基本波＋倍音）
+    const glottal = ctx.createOscillator();
+    glottal.type = 'sawtooth';
+    glottal.frequency.setValueAtTime(initialHz, now);
+
+    // 声の揺れ（ビブラート）
+    const vibOsc = ctx.createOscillator();
+    const vibGain = ctx.createGain();
+    vibOsc.type = 'sine';
+    vibOsc.frequency.setValueAtTime(5.6, now);
+    vibGain.gain.setValueAtTime(3.2, now);
+    vibOsc.connect(vibGain);
+    vibGain.connect(glottal.frequency);
+
+    // 母音「エ」の共鳴フィルタ（F1: 530Hz, F2: 1850Hz, F3: 2550Hz）
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(530, now);
+    f1.Q.setValueAtTime(6.5, now);
+
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.setValueAtTime(1850, now);
+    f2.Q.setValueAtTime(8.5, now);
+
+    const f3 = ctx.createBiquadFilter();
+    f3.type = 'bandpass';
+    f3.frequency.setValueAtTime(2550, now);
+    f3.Q.setValueAtTime(10.0, now);
+
+    const f1Gain = ctx.createGain();
+    const f2Gain = ctx.createGain();
+    const f3Gain = ctx.createGain();
+    f1Gain.gain.setValueAtTime(1.0, now);
+    f2Gain.gain.setValueAtTime(0.55, now);
+    f3Gain.gain.setValueAtTime(0.22, now);
+
+    glottal.connect(f1);
+    glottal.connect(f2);
+    glottal.connect(f3);
+    f1.connect(f1Gain);
+    f2.connect(f2Gain);
+    f3.connect(f3Gain);
+
+    // 息漏れノイズ（子音・叫びのザラつき）
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = createNoiseBuffer(ctx, 2.5);
+    noiseSrc.loop = true;
+
+    const breathFilter = ctx.createBiquadFilter();
+    breathFilter.type = 'bandpass';
+    breathFilter.frequency.setValueAtTime(1400, now);
+    breathFilter.Q.setValueAtTime(1.2, now);
+
+    const breathGain = ctx.createGain();
+    breathGain.gain.setValueAtTime(0.055, now);
+    noiseSrc.connect(breathFilter);
+    breathFilter.connect(breathGain);
+
+    // 全体エンベロープ
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.001, now);
+    masterGain.gain.linearRampToValueAtTime(peakGain, now + 0.16);
+
+    f1Gain.connect(masterGain);
+    f2Gain.connect(masterGain);
+    f3Gain.connect(masterGain);
+    breathGain.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    glottal.start(now);
+    vibOsc.start(now);
+    noiseSrc.start(now);
+
+    return {
+      glottal,
+      vibOsc,
+      noiseSrc,
+      breathFilter,
+      masterGain,
+      stop() {
+        const t = ctx.currentTime;
+        try {
+          masterGain.gain.cancelScheduledValues(t);
+          masterGain.gain.setTargetAtTime(0.0001, t, 0.03);
+        } catch (e) {}
+        setTimeout(() => {
+          [glottal, vibOsc, noiseSrc].forEach(n => {
+            try { n.stop(); n.disconnect(); } catch (e) {}
+          });
+        }, 160);
+      }
+    };
+  }
+
+  async function playReferenceStretch() {
+    await ensureAudio();
+    stopRefNodes();
+    speakLongReference();
+    refNodes = createVowelEChain(audioCtx, TARGET_HZ, 0.56);
+  }
+
+  function stopRefNodes() {
+    if (refNodes) {
+      refNodes.stop();
+      refNodes = null;
+    }
+  }
+
   async function startGlideStretch() {
     await ensureAudio();
-    stopGlideStretch();
-
-    // 「私に嘘はつかないでー」の前半を男性ボイスで発声しつつ、続く「ー」を滑らかに伸ばす
+    stopGlideNodes();
     if ('speechSynthesis' in window) {
       speechSynthesis.cancel();
-      speakPhrase('私に嘘はつかないでぇー', 0.72, 1.05, 1.0);
     }
 
-    const now = audioCtx.currentTime;
-    glideOsc1 = audioCtx.createOscillator();
-    glideOsc2 = audioCtx.createOscillator();
-    glideFilter = audioCtx.createBiquadFilter();
-    glideGain = audioCtx.createGain();
-
-    glideOsc1.type = 'sawtooth';
-    glideOsc2.type = 'triangle';
-    glideOsc1.frequency.setValueAtTime(MIN_HZ, now);
-    glideOsc2.frequency.setValueAtTime(MIN_HZ * 0.5, now);
-
-    glideFilter.type = 'bandpass';
-    glideFilter.frequency.setValueAtTime(750, now);
-    glideFilter.Q.setValueAtTime(2.2, now);
-
-    // 大きめボリューム（0.42）で「ー」を伸ばし続ける
-    glideGain.gain.setValueAtTime(0.001, now);
-    glideGain.gain.linearRampToValueAtTime(0.42, now + 0.18);
-
-    glideOsc1.connect(glideFilter);
-    glideOsc2.connect(glideFilter);
-    glideFilter.connect(glideGain);
-    glideGain.connect(audioCtx.destination);
-
-    glideOsc1.start(now);
-    glideOsc2.start(now);
-
+    glideNodes = createVowelEChain(audioCtx, MIN_HZ, 0.52);
     glideStartTime = performance.now();
     rafId = requestAnimationFrame(glideLoop);
   }
 
-  function stopGlideStretch() {
+  function stopGlideNodes() {
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (glideOsc1) {
-      try { glideOsc1.stop(); glideOsc1.disconnect(); } catch (e) {}
-      glideOsc1 = null;
-    }
-    if (glideOsc2) {
-      try { glideOsc2.stop(); glideOsc2.disconnect(); } catch (e) {}
-      glideOsc2 = null;
-    }
-    if (glideFilter) {
-      try { glideFilter.disconnect(); } catch (e) {}
-      glideFilter = null;
-    }
-    if (glideGain) {
-      try { glideGain.disconnect(); } catch (e) {}
-      glideGain = null;
+    if (glideNodes) {
+      glideNodes.stop();
+      glideNodes = null;
     }
   }
 
@@ -608,11 +648,13 @@
 
     currentHz = Math.round(MIN_HZ + (MAX_HZ - MIN_HZ) * t);
 
-    if (glideOsc1 && glideOsc2 && glideFilter && audioCtx) {
+    if (glideNodes && audioCtx) {
       const audioNow = audioCtx.currentTime;
-      glideOsc1.frequency.setTargetAtTime(currentHz, audioNow, 0.015);
-      glideOsc2.frequency.setTargetAtTime(currentHz * 0.5, audioNow, 0.015);
-      glideFilter.frequency.setTargetAtTime(Math.max(300, currentHz * 3.2), audioNow, 0.02);
+      glideNodes.glottal.frequency.setTargetAtTime(currentHz, audioNow, 0.03);
+      // 伸びている「ぇー」にわずかな息の波をつける
+      const pulse = 0.44 + 0.12 * Math.sin(elapsed * Math.PI * 2 * 1.4);
+      glideNodes.masterGain.gain.setTargetAtTime(pulse, audioNow, 0.05);
+      glideNodes.breathFilter.frequency.setTargetAtTime(1100 + t * 1100, audioNow, 0.08);
     }
 
     rafId = requestAnimationFrame(glideLoop);
@@ -760,7 +802,8 @@
       clearTimeout(refTimer);
       refTimer = null;
     }
-    stopGlideStretch();
+    stopRefNodes();
+    stopGlideNodes();
 
     unit.classList.remove('slap-active', 'shake');
     resultArea.style.display = 'none';
@@ -772,16 +815,16 @@
     hideAllMeters();
 
     phase = 'ref';
-    statusLine.textContent = 'REF VOICE... 最初に正解の高さを聴け！';
-    await playReferenceVoice();
+    statusLine.textContent = 'REF VOICE... 「つかないでーーーーーー」を聴け！';
+    await playReferenceStretch();
 
-    // お手本ボイスを少し聴かせたあと、「ー」の伸び音程変化へ移行
     refTimer = setTimeout(async () => {
       if (phase !== 'ref') return;
+      stopRefNodes();
       phase = 'glide';
-      statusLine.textContent = '「つかないでー」の「ー」変化中！合った所でロック！';
+      statusLine.textContent = '「ぇーーーーーー」変化中！合った所でロック！';
       await startGlideStretch();
-    }, 1550);
+    }, REF_DURATION_MS);
   }
 
   function stopGame() {
@@ -793,7 +836,8 @@
       clearTimeout(refTimer);
       refTimer = null;
     }
-    stopGlideStretch();
+    stopRefNodes();
+    stopGlideNodes();
     if ('speechSynthesis' in window) {
       speechSynthesis.cancel();
     }
@@ -818,14 +862,14 @@
       ledJudge.className = 'led on-green';
       resultTitle.style.color = '#4ade80';
       resultTitle.textContent = '✨ 正解！嘘ついてない！';
-      resultDetail.textContent = `「ー」の伸びが正解の高さ（${TARGET_HZ} Hz）にピッタリ合いました（${currentHz} Hz）！`;
+      resultDetail.textContent = `「ぇーーーーーー」が正解の高さ（${TARGET_HZ} Hz）にピッタリ合いました（${currentHz} Hz）！`;
       shareText = `【私に嘘はつかないでぇゲーム】\n記録：${currentHz}Hz（正解：${TARGET_HZ}Hz）\n結果：正解！嘘ついてない✨\n`;
     } else {
       ledJudge.className = 'led on-red';
       resultTitle.style.color = '#f87171';
       resultTitle.textContent = '🖐️ パァーン！！ビンタ！';
       resultDetail.textContent = wasRef
-        ? `お手本再生中に押しちゃいました！正解（${TARGET_HZ} Hz）に合わせてロックしてください。`
+        ? `お手本が伸びきっていないうちに押しちゃいました！正解（${TARGET_HZ} Hz）に合わせてロックしてください。`
         : `「私に嘘はつかないでぇ…！」正解（${TARGET_HZ} Hz）とズレて（${currentHz} Hz / 差 ${diff} Hz）ビンタされました。`;
       shareText = `【私に嘘はつかないでぇゲーム】\n記録：${currentHz}Hz（正解：${TARGET_HZ}Hz）\n結果：外れてビンタされました🖐️💥\n`;
       playSlapSound();
